@@ -472,7 +472,7 @@ const S = {
   lat: null, lng: null, locLabel: '',
   category: 'restaurant', keyword: '',
   radius: 1000, sort: 'score', price: 'all', strict: true,
-  raw: [], nextPage: null, loading: false, token: 0, animate: true,
+  raw: [], nextPage: null, readyAt: 0, moreRetry: 0, loading: false, token: 0, animate: true,
   favs: store.get('fr_favs2', []), recent: store.get('fr_recent2', []),
   sel: null, current: null, detailToken: 0,
   map: null, svc: null, markers: new Map(), me: null, order: [], needFit: false,
@@ -612,6 +612,7 @@ function fetchPlaces() {
 function onResults(res, status, pag, append) {
   S.loading = false;
   const OK = google.maps.places.PlacesServiceStatus;
+  if (append && status !== OK.OK && status !== 'OK') { moreFailed(status); return; } // 載入更多失敗：保留已顯示的店家
   if (status === OK.OK || status === 'OK') {
     if (append) {
       const have = new Set(S.raw.map(p => p.place_id));
@@ -619,6 +620,7 @@ function onResults(res, status, pag, append) {
       S.animate = false;
     } else S.raw = res || [];
     S.nextPage = pag && pag.hasNextPage ? pag : null;
+    S.readyAt = Date.now() + 2300; S.moreRetry = 0;   // Google 規定：下一頁要等約 2 秒才有效
     render();
   } else if (status === 'ZERO_RESULTS') {
     S.raw = []; S.nextPage = null; render();
@@ -627,6 +629,19 @@ function onResults(res, status, pag, append) {
   } else if (status === 'OVER_QUERY_LIMIT') {
     showError('已超過使用額度', '今天的查詢量用完了，請稍後再試。');
   } else showError('搜尋失敗', '錯誤代碼：' + esc(String(status)));
+}
+
+function loadMore() {
+  if (!S.nextPage) return;
+  const wait = Math.max(0, S.readyAt - Date.now());
+  setTimeout(() => { try { S.nextPage && S.nextPage.nextPage(); } catch { moreFailed('ERROR'); } }, wait);
+}
+function moreFailed(status) {
+  if (status === 'INVALID_REQUEST' && S.moreRetry < 3 && S.nextPage) {   // 憑證還沒生效：多等一下再試
+    S.moreRetry++; setTimeout(() => { try { S.nextPage && S.nextPage.nextPage(); } catch { moreFailed('ERROR'); } }, 2300); return;
+  }
+  S.moreRetry = 0; S.readyAt = 0; S.animate = false; render();
+  toast('載入更多暫時失敗，請稍後再按一次');
 }
 
 /* ════════════════════════════════════
@@ -1027,7 +1042,7 @@ document.addEventListener('click', e => {
     case 'thr': S.strict = !S.strict; syncFilterUI(); if (S.raw.length) { S.animate = false; render(); } break;
     case 'reset-filters': S.radius = 1000; S.price = 'all'; S.strict = true; syncFilterUI(); fetchPlaces(); break;
     case 'expand': S.radius = Math.min(S.radius * 2, 3000); syncFilterUI(); fetchPlaces(); break;
-    case 'more': if (S.nextPage) { el.disabled = true; el.textContent = '載入中…'; S.nextPage.nextPage(); } break;
+    case 'more': if (S.nextPage) { el.disabled = true; el.textContent = '載入中…'; loadMore(); } break;
     case 'retry': fetchPlaces(); break;
     case 'reload': location.reload(); break;
     case 'loc-auto': el.disabled = true; locate(false); setTimeout(() => el.disabled = false, 9500); break;
