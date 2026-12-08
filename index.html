@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="美食雷達">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)">
 <title>美食雷達</title>
@@ -51,7 +56,7 @@ img{display:block;max-width:100%}
 /* ═════════ HEADER ═════════ */
 .top{position:sticky;top:0;z-index:50;height:calc(var(--hdr) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
 .logo{font-family:var(--font);font-weight:400;font-size:24px;letter-spacing:.02em;white-space:nowrap}
-.logo em{color:var(--accent)}
+.logo em{color:var(--accent);font-style:normal}
 .loc-chip{flex:1;min-width:0;max-width:340px;margin-left:auto;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:14px;font-weight:500}
 .loc-chip .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .loc-chip .ic:first-child{color:var(--accent)}
@@ -494,7 +499,7 @@ function loadSDK() {
   const s = document.createElement('script');
   s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_KEY)}&libraries=places&language=zh-TW&callback=onSDKReady`;
   s.async = true;
-  s.onerror = () => fatal('地圖服務連不上', '請確認手機或電腦有連上網路，稍後再試。', true);
+  s.onerror = () => fatal('地圖服務連不上', navigator.onLine === false ? '目前沒有網路，找店家需要連線。你仍可以點下方「收藏」查看已收藏的店。' : '請確認手機或電腦有連上網路，稍後再試。', true);
   document.head.appendChild(s);
   setTimeout(() => { if (!S.svc && !$('list').querySelector('.state')) fatal('地圖載入逾時', '網路可能不穩，請重新整理再試一次。', true); }, 15000);
 }
@@ -1049,6 +1054,9 @@ addEventListener('resize', () => { if (S.map) { S.needFit = true; fitIfVisible()
 document.querySelectorAll('[data-ic]').forEach(e => { e.outerHTML = ic(e.dataset.ic); });
 renderQuick(); syncFilterUI(); updateFavUI(); showSkeleton();
 loadSDK();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 </script>
 </body>
 </html>
